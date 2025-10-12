@@ -1,13 +1,11 @@
 {
-  "name": "my-first-electron-app",
+  "name": "lab8-2-ipc",
   "version": "1.0.0",
-  "description": "My first Electron application",
+  "description": "Learning IPC Communication for Agent Wallboard",
   "main": "main.js",
   "scripts": {
     "start": "electron ."
   },
-  "author": "Your Name",
-  "license": "MIT",
   "devDependencies": {
     "electron": "^38.1.2"
   }

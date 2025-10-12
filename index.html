@@ -3,151 +3,211 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>🚀 My Cool Electron App</title>
+  <title>Lab 8.2 - IPC Communication Demo</title>
   <style>
     body {
-      font-family: 'Segoe UI', Arial, sans-serif;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       margin: 0;
-      padding: 0;
-      background: linear-gradient(135deg, #ea66df 0%, #a24b86 100%);
+      padding: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
     }
     .container {
-      text-align: center;
-      background: rgba(177, 92, 92, 0.1);
-      padding: 40px;
-      border-radius: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 30px;
+      border-radius: 15px;
       backdrop-filter: blur(10px);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-      max-width: 500px;
     }
-    .title {
-      font-size: 2.5em;
-      margin-bottom: 20px;
-      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
-    }
-    .subtitle {
-      font-size: 1.2em;
+    .header {
+      text-align: center;
       margin-bottom: 30px;
-      opacity: 0.9;
+    }
+    .demo-section {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+    .input-group {
+      margin: 15px 0;
+    }
+    .input-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    .input-group input, select {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      box-sizing: border-box;
     }
     .button {
       background: rgba(255, 255, 255, 0.2);
       border: 2px solid white;
       color: white;
-      padding: 12px 30px;
-      font-size: 16px;
+      padding: 12px 24px;
       border-radius: 25px;
       cursor: pointer;
+      font-size: 16px;
+      margin: 10px 5px;
       transition: all 0.3s ease;
-      margin: 10px;
     }
     .button:hover {
       background: white;
-      color: #b75ae8;
+      color: #667eea;
       transform: translateY(-2px);
-      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
     }
-    .info {
-      margin-top: 30px;
-      padding: 20px;
+    .result-box {
       background: rgba(0, 0, 0, 0.2);
-      border-radius: 10px;
-      font-size: 14px;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 15px;
+      font-family: monospace;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
     }
-    .process-info {
-      text-align: left;
-      margin-top: 20px;
-    }
-    img {
-    display: block;      /* บังคับเป็น block element */
-    margin: 20px auto 0; /* บน 20px, ซ้ายขวา auto = กลาง, ล่าง 0 */
-    width: 150px;        /* ปรับขนาดตามต้องการ */
-    border-radius: 10px;
-    }
+    .loading { color: #ffd700; font-style: italic; }
+    .success { color: #90ee90; }
+    .error { color: #ff6b6b; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1 class="title">🚀 Hello Electron!</h1>
-    <p class="subtitle">นี่คือ Desktop App แรกของเรา</p>
-
-    <!-- ปุ่มต่างๆ -->
-    <button class="button" onclick="showAlert()">🎉 Click Me!</button>
-    <button class="button" onclick="showTime()">⏰ Show Time</button>
-    <button class="button" onclick="changeColor()">🎨 Change Color</button>
-    <button class="button" onclick="calculate()">🧮 คำนวณ 2+3</button>
-    <button class="button" onclick="playSound()">🔊 Play Sound</button>
-
-    <!-- แสดงรูป -->
-   <img src="https://i.pinimg.com/1200x/25/7b/3d/257b3d8364dd1bf62c1146beb2ef9e8b.jpg" 
-     alt="App Logo">
-
-
-    <div class="info">
-      <strong>🖥️ System Information:</strong>
-      <div class="process-info" id="systemInfo">Loading...</div>
+    <div class="header">
+      <h1>🔄 IPC Communication Demo</h1>
+      <p>การสื่อสารระหว่าง Main Process และ Renderer Process</p>
     </div>
 
-    <div class="info">
-      <strong>📊 Process Information:</strong>
-      <div class="process-info">
-        <div>🎨 <strong>Renderer Process:</strong> แสดง UI นี้</div>
-        <div>🖥️ <strong>Main Process:</strong> ควบคุม window และ app</div>
-        <div>🌐 <strong>Technology:</strong> HTML + CSS + JavaScript</div>
+    <!-- Demo 1 -->
+    <div class="demo-section">
+      <h3>📤 Demo 1: ส่งข้อความไป Main Process</h3>
+      <p>ทดสอบการส่งข้อความและรับ response กลับมา</p>
+      <div class="input-group">
+        <label>ข้อความที่ต้องการส่ง:</label>
+        <input type="text" id="messageInput" placeholder="พิมพ์ข้อความที่นี่..." value="Hello from Renderer Process!">
+      </div>
+      <button class="button" onclick="sendMessage()">📤 ส่งข้อความ</button>
+      <button class="button" onclick="clearResult('messageResult')">🧹 เคลียร์</button>
+      <div class="result-box" id="messageResult">กดปุ่ม "ส่งข้อความ" เพื่อทดสอบ IPC</div>
+    </div>
+
+    <!-- Demo 2 -->
+    <div class="demo-section">
+      <h3>👋 Demo 2: ระบบทักทาย Agent</h3>
+      <p>จำลองการ login และทักทายเหมือนใน agent wallboard</p>
+      <div class="input-group">
+        <label>ชื่อ Agent:</label>
+        <input type="text" id="agentName" placeholder="ใส่ชื่อของคุณ..." value="Agent001">
+      </div>
+      <button class="button" onclick="sayHello()">👋 เข้าสู่ระบบ</button>
+      <button class="button" onclick="clearResult('helloResult')">🧹 เคลียร์</button>
+      <div class="result-box" id="helloResult">กดปุ่ม "เข้าสู่ระบบ" เพื่อทดสอบระบบทักทาย</div>
+    </div>
+
+    <!-- Demo 3 -->
+    <div class="demo-section">
+      <h3>📊 Demo 3: Agent Wallboard Functions</h3>
+      <p>ฟังก์ชันสำหรับจัดการข้อมูล agents (เตรียมสำหรับ wallboard app)</p>
+      <button class="button" onclick="loadAgents()">📊 โหลดข้อมูล Agents</button>
+      <button class="button" onclick="showStatusSelector()">🔄 เปลี่ยนสถานะ</button>
+      <button class="button" onclick="clearResult('agentResult')">🧹 เคลียร์</button>
+
+      <div id="statusSelector" style="display:none; margin:15px 0;">
+        <select id="agentSelect" style="padding:8px; margin-right:10px;">
+          <option value="">เลือก Agent</option>
+        </select>
+        <select id="statusSelect" style="padding:8px; margin-right:10px;">
+          <option value="Available">Available</option>
+          <option value="Busy">Busy</option>
+          <option value="Break">Break</option>
+          <option value="Offline">Offline</option>
+        </select>
+        <button class="button" onclick="changeStatus()">✅ เปลี่ยน</button>
+      </div>
+      <div class="result-box" id="agentResult">กดปุ่ม "โหลดข้อมูล Agents" เพื่อเริ่มต้น</div>
+    </div>
+
+    <!-- Process Info -->
+    <div class="demo-section">
+      <h3>📊 Process Information</h3>
+      <div class="result-box">
+🖥️ <strong>Main Process:</strong> ทำงานใน Node.js environment, จัดการ business logic
+🎨 <strong>Renderer Process:</strong> ทำงานใน Chromium environment, แสดง UI
+🌉 <strong>Preload Script:</strong> ตัวกลางที่ปลอดภัยสำหรับ IPC communication
       </div>
     </div>
   </div>
 
   <script>
-    console.log('🎨 Renderer Process เริ่มทำงาน');
-
-    function showAlert() {
-      alert('🎉 สวัสดี! นี่คือ Desktop App ที่สร้างด้วย Electron');
+    // ฟังก์ชันแสดงผล
+    function displayResult(id, data, type='info'){
+      const el = document.getElementById(id);
+      const time = new Date().toLocaleTimeString('th-TH');
+      el.innerHTML = `[${time}] ${typeof data==='object'?JSON.stringify(data,null,2):data}`;
+      el.className = `result-box ${type}`;
     }
 
-    function showTime() {
-      const now = new Date();
-      alert(`⏰ เวลาปัจจุบัน: ${now.toLocaleString('th-TH')}`);
+    function clearResult(id){
+      const el = document.getElementById(id);
+      el.innerHTML = 'เคลียร์แล้ว...';
+      el.className='result-box';
     }
 
-    const colors = [
-      'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
-      'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-      'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
-      'linear-gradient(135deg, #fa709a 0%, #fee140 100%)'
-    ];
-    let currentColorIndex = 0;
-    function changeColor() {
-      currentColorIndex = (currentColorIndex + 1) % colors.length;
-      document.body.style.background = colors[currentColorIndex];
+    // Demo 1
+    async function sendMessage(){
+      const msg = document.getElementById('messageInput').value;
+      if(!msg.trim()){ displayResult('messageResult','กรุณาใส่ข้อความ','error'); return; }
+      try{
+        displayResult('messageResult','กำลังส่งข้อความ...','loading');
+        const response = await window.electronAPI.sendMessage(msg);
+        displayResult('messageResult', response,'success');
+      }catch(e){ displayResult('messageResult',`Error: ${e.message}`,'error'); }
     }
 
-    function calculate() {
-      alert(`🧮 ผลลัพธ์ของ 2+3 = ${2 + 3}`);
+    // Demo 2
+    async function sayHello(){
+      const name = document.getElementById('agentName').value;
+      if(!name.trim()){ displayResult('helloResult','กรุณาใส่ชื่อ Agent','error'); return; }
+      try{
+        displayResult('helloResult','กำลังเข้าสู่ระบบ...','loading');
+        const resp = await window.electronAPI.sayHello(name);
+        const text = `🎉 เข้าสู่ระบบสำเร็จ!\n\n👤 Agent: ${resp.name}\n💬 ข้อความ: ${resp.greeting}\n⏰ เวลา: ${resp.time}\n👥 Agents ออนไลน์: ${resp.agentCount} คน\n\n✅ พร้อมทำงานแล้ว!`;
+        displayResult('helloResult', text,'success');
+      }catch(e){ displayResult('helloResult',`Error: ${e.message}`,'error'); }
     }
 
-    function playSound() {
-      const audio = new Audio('assets/click.mp3');
-      audio.play();
+    // Demo 3
+    function loadAgents(){
+      const sel = document.getElementById('agentSelect');
+      const agents=['Alice','Bob','Charlie','David'];
+      sel.innerHTML='<option value="">เลือก Agent</option>';
+      agents.forEach(a=>{
+        const opt=document.createElement('option');
+        opt.value=opt.textContent=a;
+        sel.appendChild(opt);
+      });
+      displayResult('agentResult','โหลดข้อมูล Agents เสร็จแล้ว ✅','success');
     }
 
-    function displaySystemInfo() {
-      const info = document.getElementById('systemInfo');
-      info.innerHTML = `
-        <div>🌐 Platform: ${navigator.platform}</div>
-        <div>🔧 User Agent: ${navigator.userAgent.split(' ')[0]}</div>
-        <div>📱 Screen: ${screen.width} x ${screen.height}</div>
-        <div>🌍 Language: ${navigator.language}</div>
-      `;
+    function showStatusSelector(){
+      const el=document.getElementById('statusSelector');
+      el.style.display = el.style.display==='none'?'block':'none';
     }
 
-    window.addEventListener('DOMContentLoaded', displaySystemInfo);
+    function changeStatus(){
+      const agent=document.getElementById('agentSelect').value;
+      const status=document.getElementById('statusSelect').value;
+      if(!agent){ alert('กรุณาเลือก Agent ก่อน'); return; }
+      displayResult('agentResult',`${agent} เปลี่ยนสถานะเป็น ${status} ✅`,'success');
+    }
+
+    window.addEventListener('DOMContentLoaded',()=>console.log('HTML โหลดเสร็จ'));
   </script>
 </body>
 </html>

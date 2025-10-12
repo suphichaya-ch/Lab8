@@ -1,140 +1,153 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Notification, Menu, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs').promises;
 
 let mainWindow;
+let tray = null;
 
+// ===== CREATE WINDOW =====
 function createWindow() {
-  console.log('🖥️ [MAIN] กำลังสร้าง window...');
+  console.log('🚀 [MAIN] สร้าง window...');
   
   mainWindow = new BrowserWindow({
     width: 1000,
     height: 700,
     webPreferences: {
-      nodeIntegration: false,      // ✅ ปิดเพื่อความปลอดภัย
-      contextIsolation: true,      // ✅ เปิดเพื่อความปลอดภัย  
-      preload: path.join(__dirname, 'preload.js')  // ✅ ใช้ preload
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js')
     }
   });
 
   mainWindow.loadFile('index.html');
-  
-  // เปิด DevTools เพื่อดู console
   mainWindow.webContents.openDevTools();
-  
-  console.log('✅ [MAIN] สร้าง window สำเร็จ');
-}
-// เพิ่มส่วนนี้ใน main.js หลังจาก createWindow()
 
-// ===== IPC HANDLERS =====
+  console.log('✅ [MAIN] Window พร้อมแล้ว');
 
-// 📨 Handler สำหรับรับข้อความ
-ipcMain.handle('send-message', (event, message) => {
-  console.log('📨 [MAIN] ได้รับข้อความ:', message);
-  
-  // ประมวลผลข้อความ
-  const response = {
-    original: message,
-    reply: `Server ได้รับ: "${message}"`,
-    timestamp: new Date().toISOString(),
-    status: 'success'
-  };
-  
-  console.log('📤 [MAIN] ส่งกลับ:', response);
-  return response;
-});
+  // สร้าง System Tray
+  createTray();
 
-// 👋 Handler สำหรับคำทักทาย
-ipcMain.handle('say-hello', (event, name) => {
-  console.log('👋 [MAIN] ทักทายกับ:', name);
-  
-  const greetings = [
-    `สวัสดี ${name}! ยินดีต้อนรับสู่ Agent Wallboard`,
-    `หวัดดี ${name}! วันนี้พร้อมทำงานแล้วหรือยัง?`,
-    `Hello ${name}! มีความสุขในการทำงานนะ`,
-  ];
-  
-  const randomGreeting = greetings[Math.floor(Math.random() * greetings.length)];
-  
-  return {
-    greeting: randomGreeting,
-    name: name,
-    time: new Date().toLocaleString('th-TH'),
-    agentCount: 3  // จำลองจำนวน agents ที่ online
-  };
-});
+  // ซ่อน window แทนการปิดเมื่อกด X
+  mainWindow.on('close', (event) => {
+    if (!app.isQuiting) {
+      event.preventDefault();
+      mainWindow.hide();
 
-console.log('🔧 [MAIN] IPC Handlers ตั้งค่าเสร็จแล้ว');
-app.whenReady().then(() => {
-  console.log('⚡ [MAIN] Electron พร้อมทำงาน');
-  createWindow();
-});
-// เพิ่มส่วนนี้ใน main.js
-
-// 📊 Handler สำหรับโหลดข้อมูล agents
-ipcMain.handle('get-agents', async () => {
-  console.log('📊 [MAIN] กำลังโหลดข้อมูล agents...');
-  
-  try {
-    // อ่านไฟล์ข้อมูล agents
-    const data = await fs.readFile('agent-data.json', 'utf8');
-    const agentData = JSON.parse(data);
-    
-    console.log('✅ [MAIN] โหลดข้อมูล agents สำเร็จ');
-    return {
-      success: true,
-      data: agentData,
-      timestamp: new Date().toISOString()
-    };
-    
-  } catch (error) {
-    console.error('❌ [MAIN] Error โหลดข้อมูล:', error);
-    return {
-      success: false,
-      error: error.message
-    };
-  }
-});
-
-// 🔄 Handler สำหรับเปลี่ยนสถานะ agent
-ipcMain.handle('change-agent-status', async (event, { agentId, newStatus }) => {
-  console.log(`🔄 [MAIN] เปลี่ยนสถานะ agent ${agentId} เป็น ${newStatus}`);
-  
-  try {
-    // อ่านข้อมูลปัจจุบัน
-    const data = await fs.readFile('agent-data.json', 'utf8');
-    const agentData = JSON.parse(data);
-    
-    // หา agent และเปลี่ยนสถานะ
-    const agent = agentData.agents.find(a => a.id === agentId);
-    if (agent) {
-      agent.status = newStatus;
-      agent.lastStatusChange = new Date().toISOString();
-      
-      // บันทึกกลับไปยังไฟล์
-      await fs.writeFile('agent-data.json', JSON.stringify(agentData, null, 2));
-      
-      console.log(`✅ [MAIN] เปลี่ยนสถานะ ${agentId} สำเร็จ`);
-      return {
-        success: true,
-        agent: agent,
-        message: `เปลี่ยนสถานะเป็น ${newStatus} แล้ว`
-      };
-    } else {
-      throw new Error(`ไม่พบ agent ID: ${agentId}`);
+      new Notification({
+        title: 'Agent Wallboard',
+        body: 'แอปยังทำงานอยู่ใน system tray\nคลิกขวาที่ icon เพื่อเปิดเมนู'
+      }).show();
     }
-    
+  });
+}
+
+// ===== SYSTEM TRAY =====
+function createTray() {
+  console.log('🖱️ [MAIN] สร้าง system tray...');
+  try {
+    let trayIcon;
+    try {
+      trayIcon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png'));
+      if (trayIcon.isEmpty()) throw new Error('Icon file not found');
+    } catch {
+      trayIcon = nativeImage.createEmpty();
+    }
+
+    if (process.platform === 'darwin') {
+      trayIcon = trayIcon.resize({ width: 16, height: 16 });
+      trayIcon.setTemplateImage(true);
+    }
+
+    tray = new Tray(trayIcon);
+
+    const contextMenu = Menu.buildFromTemplate([
+      {
+        label: '📊 แสดง Wallboard',
+        click: () => {
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      },
+      {
+        label: '🔄 เปลี่ยนสถานะ',
+        submenu: [
+          { label: '🟢 Available', click: () => changeAgentStatusFromTray('Available') },
+          { label: '🔴 Busy', click: () => changeAgentStatusFromTray('Busy') },
+          { label: '🟡 Break', click: () => changeAgentStatusFromTray('Break') }
+        ]
+      },
+      { type: 'separator' },
+      { label: '⚙️ ตั้งค่า', click: () => console.log('⚙️ [TRAY] เปิดตั้งค่า') },
+      { label: '❌ ออกจากโปรแกรม', click: () => { app.isQuiting = true; app.quit(); } }
+    ]);
+
+    tray.setContextMenu(contextMenu);
+    tray.setToolTip('Agent Wallboard - Desktop App');
+
+    tray.on('click', () => {
+      if (mainWindow.isVisible()) mainWindow.hide();
+      else {
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+
+    console.log('✅ [MAIN] System tray พร้อมแล้ว');
+
   } catch (error) {
-    console.error('❌ [MAIN] Error เปลี่ยนสถานะ:', error);
-    return {
-      success: false,
-      error: error.message
-    };
+    console.error('❌ [MAIN] Error สร้าง tray:', error);
   }
+}
+
+// เปลี่ยนสถานะจาก tray
+function changeAgentStatusFromTray(status) {
+  console.log('🔄 [TRAY] เปลี่ยนสถานะเป็น:', status);
+
+  mainWindow.webContents.send('status-changed-from-tray', {
+    newStatus: status,
+    timestamp: new Date().toISOString()
+  });
+
+  new Notification({
+    title: 'สถานะเปลี่ยนแล้ว',
+    body: `เปลี่ยนสถานะเป็น ${status} แล้ว`,
+    icon: path.join(__dirname, 'assets', 'notification.png')
+  }).show();
+}
+
+// ===== FILE SYSTEM APIS =====
+ipcMain.handle('open-file', async () => { /* ... โค้ดเดิม ... */ });
+ipcMain.handle('save-file', async (event, { content, fileName = 'export.txt' }) => { /* ... โค้ดเดิม ... */ });
+
+// ===== NOTIFICATION APIS =====
+ipcMain.handle('show-notification', (event, { title, body, urgent = false }) => { /* ... โค้ดเดิม ... */ });
+ipcMain.handle('notify-agent-event', (event, { agentName, eventType, details }) => { /* ... โค้ดเดิม ... */ });
+
+// ===== APP EVENTS =====
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on('activate', () => {
+    if (mainWindow === null) createWindow();
+    else mainWindow.show();
+  });
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
+  // ไม่ quit เพื่อให้ app ทำงานต่อใน tray
+});
+
+app.on('before-quit', () => {
+  app.isQuiting = true;
+});
+
+// ===== IPC TRAY EVENTS (ถ้าต้องการ Renderer ควบคุม tray) =====
+ipcMain.on('hide-to-tray', () => {
+  if (mainWindow) mainWindow.hide();
+});
+ipcMain.on('show-app', () => {
+  if (mainWindow) {
+    mainWindow.show();
+    mainWindow.focus();
   }
 });

@@ -1,213 +1,75 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Lab 8.2 - IPC Communication Demo</title>
-  <style>
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      margin: 0;
-      padding: 20px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-    }
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-      background: rgba(255, 255, 255, 0.1);
-      padding: 30px;
-      border-radius: 15px;
-      backdrop-filter: blur(10px);
-    }
-    .header {
-      text-align: center;
-      margin-bottom: 30px;
-    }
-    .demo-section {
-      background: rgba(255, 255, 255, 0.1);
-      padding: 20px;
-      border-radius: 10px;
-      margin-bottom: 20px;
-    }
-    .input-group {
-      margin: 15px 0;
-    }
-    .input-group label {
-      display: block;
-      margin-bottom: 5px;
-      font-weight: bold;
-    }
-    .input-group input, select {
-      width: 100%;
-      padding: 10px;
-      border: none;
-      border-radius: 5px;
-      font-size: 16px;
-      box-sizing: border-box;
-    }
-    .button {
-      background: rgba(255, 255, 255, 0.2);
-      border: 2px solid white;
-      color: white;
-      padding: 12px 24px;
-      border-radius: 25px;
-      cursor: pointer;
-      font-size: 16px;
-      margin: 10px 5px;
-      transition: all 0.3s ease;
-    }
-    .button:hover {
-      background: white;
-      color: #667eea;
-      transform: translateY(-2px);
-    }
-    .result-box {
-      background: rgba(0, 0, 0, 0.2);
-      padding: 15px;
-      border-radius: 8px;
-      margin-top: 15px;
-      font-family: monospace;
-      white-space: pre-wrap;
-      max-height: 200px;
-      overflow-y: auto;
-    }
-    .loading { color: #ffd700; font-style: italic; }
-    .success { color: #90ee90; }
-    .error { color: #ff6b6b; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>🔄 IPC Communication Demo</h1>
-      <p>การสื่อสารระหว่าง Main Process และ Renderer Process</p>
-    </div>
+<!-- System Tray Section -->
+<div class="section">
+  <h3>🖱️ System Tray Integration</h3>
+  <p>ควบคุม app ผ่าน system tray (ถาดระบบ)</p>
+  
+  <button class="button" onclick="testHideToTray()">👁️ ซ่อนไป Tray</button>
+  <button class="button" onclick="testTrayNotification()">🔔 แจ้งเตือนจาก Tray</button>
+  
+  <div class="result-box" id="trayResult">
+ℹ️ System Tray Features:
+• คลิกขวาที่ icon ใน taskbar เพื่อเปิดเมนู
+• เปลี่ยนสถานะ agent ได้จาก tray menu
+• ซ่อน/แสดง app ได้จาก tray
+• ปิดโปรแกรมได้จาก tray menu
 
-    <!-- Demo 1 -->
-    <div class="demo-section">
-      <h3>📤 Demo 1: ส่งข้อความไป Main Process</h3>
-      <p>ทดสอบการส่งข้อความและรับ response กลับมา</p>
-      <div class="input-group">
-        <label>ข้อความที่ต้องการส่ง:</label>
-        <input type="text" id="messageInput" placeholder="พิมพ์ข้อความที่นี่..." value="Hello from Renderer Process!">
-      </div>
-      <button class="button" onclick="sendMessage()">📤 ส่งข้อความ</button>
-      <button class="button" onclick="clearResult('messageResult')">🧹 เคลียร์</button>
-      <div class="result-box" id="messageResult">กดปุ่ม "ส่งข้อความ" เพื่อทดสอบ IPC</div>
-    </div>
-
-    <!-- Demo 2 -->
-    <div class="demo-section">
-      <h3>👋 Demo 2: ระบบทักทาย Agent</h3>
-      <p>จำลองการ login และทักทายเหมือนใน agent wallboard</p>
-      <div class="input-group">
-        <label>ชื่อ Agent:</label>
-        <input type="text" id="agentName" placeholder="ใส่ชื่อของคุณ..." value="Agent001">
-      </div>
-      <button class="button" onclick="sayHello()">👋 เข้าสู่ระบบ</button>
-      <button class="button" onclick="clearResult('helloResult')">🧹 เคลียร์</button>
-      <div class="result-box" id="helloResult">กดปุ่ม "เข้าสู่ระบบ" เพื่อทดสอบระบบทักทาย</div>
-    </div>
-
-    <!-- Demo 3 -->
-    <div class="demo-section">
-      <h3>📊 Demo 3: Agent Wallboard Functions</h3>
-      <p>ฟังก์ชันสำหรับจัดการข้อมูล agents (เตรียมสำหรับ wallboard app)</p>
-      <button class="button" onclick="loadAgents()">📊 โหลดข้อมูล Agents</button>
-      <button class="button" onclick="showStatusSelector()">🔄 เปลี่ยนสถานะ</button>
-      <button class="button" onclick="clearResult('agentResult')">🧹 เคลียร์</button>
-
-      <div id="statusSelector" style="display:none; margin:15px 0;">
-        <select id="agentSelect" style="padding:8px; margin-right:10px;">
-          <option value="">เลือก Agent</option>
-        </select>
-        <select id="statusSelect" style="padding:8px; margin-right:10px;">
-          <option value="Available">Available</option>
-          <option value="Busy">Busy</option>
-          <option value="Break">Break</option>
-          <option value="Offline">Offline</option>
-        </select>
-        <button class="button" onclick="changeStatus()">✅ เปลี่ยน</button>
-      </div>
-      <div class="result-box" id="agentResult">กดปุ่ม "โหลดข้อมูล Agents" เพื่อเริ่มต้น</div>
-    </div>
-
-    <!-- Process Info -->
-    <div class="demo-section">
-      <h3>📊 Process Information</h3>
-      <div class="result-box">
-🖥️ <strong>Main Process:</strong> ทำงานใน Node.js environment, จัดการ business logic
-🎨 <strong>Renderer Process:</strong> ทำงานใน Chromium environment, แสดง UI
-🌉 <strong>Preload Script:</strong> ตัวกลางที่ปลอดภัยสำหรับ IPC communication
-      </div>
-    </div>
+💡 ลองปิด window นี้ - แอปจะซ่อนไปใน system tray!
   </div>
+</div>
 
-  <script>
-    // ฟังก์ชันแสดงผล
-    function displayResult(id, data, type='info'){
-      const el = document.getElementById(id);
-      const time = new Date().toLocaleTimeString('th-TH');
-      el.innerHTML = `[${time}] ${typeof data==='object'?JSON.stringify(data,null,2):data}`;
-      el.className = `result-box ${type}`;
+<script>
+  // ซ่อน window ไป tray
+  function testHideToTray() {
+    try {
+      console.log('👁️ [RENDERER] ซ่อนไป tray...');
+      showResult('trayResult', '👁️ กำลังซ่อนไป system tray...', 'loading');
+      
+      setTimeout(() => {
+        window.nativeAPI.hideToTray();
+      }, 1000);
+      
+    } catch (error) {
+      console.error('❌ [RENDERER] Error:', error);
+      showResult('trayResult', `❌ Error: ${error.message}`, 'error');
     }
+  }
 
-    function clearResult(id){
-      const el = document.getElementById(id);
-      el.innerHTML = 'เคลียร์แล้ว...';
-      el.className='result-box';
+  // แสดง window จาก tray
+  function testShowApp() {
+    console.log('👁️ [RENDERER] แสดงจาก tray...');
+    setTimeout(() => {
+      window.nativeAPI.showApp();
+    }, 1000);
+  }
+
+  // ทดสอบ notification จาก tray action
+  function testTrayNotification() {
+    try {
+      console.log('🔔 [RENDERER] ทดสอบ notification จาก tray...');
+      showResult('trayResult', 
+        '✅ ทดสอบ System Tray สำเร็จ!\n\n' +
+        '🖱️ คลิกขวาที่ icon ใน taskbar/menubar\n' +
+        '📋 ลองเลือกเมนูต่างๆ\n' +
+        '🔄 ทดสอบเปลี่ยนสถานะจาก tray menu',
+        'success'
+      );
+      
+    } catch (error) {
+      console.error('❌ [RENDERER] Error:', error);
+      showResult('trayResult', `❌ Error: ${error.message}`, 'error');
     }
+  }
 
-    // Demo 1
-    async function sendMessage(){
-      const msg = document.getElementById('messageInput').value;
-      if(!msg.trim()){ displayResult('messageResult','กรุณาใส่ข้อความ','error'); return; }
-      try{
-        displayResult('messageResult','กำลังส่งข้อความ...','loading');
-        const response = await window.electronAPI.sendMessage(msg);
-        displayResult('messageResult', response,'success');
-      }catch(e){ displayResult('messageResult',`Error: ${e.message}`,'error'); }
-    }
-
-    // Demo 2
-    async function sayHello(){
-      const name = document.getElementById('agentName').value;
-      if(!name.trim()){ displayResult('helloResult','กรุณาใส่ชื่อ Agent','error'); return; }
-      try{
-        displayResult('helloResult','กำลังเข้าสู่ระบบ...','loading');
-        const resp = await window.electronAPI.sayHello(name);
-        const text = `🎉 เข้าสู่ระบบสำเร็จ!\n\n👤 Agent: ${resp.name}\n💬 ข้อความ: ${resp.greeting}\n⏰ เวลา: ${resp.time}\n👥 Agents ออนไลน์: ${resp.agentCount} คน\n\n✅ พร้อมทำงานแล้ว!`;
-        displayResult('helloResult', text,'success');
-      }catch(e){ displayResult('helloResult',`Error: ${e.message}`,'error'); }
-    }
-
-    // Demo 3
-    function loadAgents(){
-      const sel = document.getElementById('agentSelect');
-      const agents=['Alice','Bob','Charlie','David'];
-      sel.innerHTML='<option value="">เลือก Agent</option>';
-      agents.forEach(a=>{
-        const opt=document.createElement('option');
-        opt.value=opt.textContent=a;
-        sel.appendChild(opt);
-      });
-      displayResult('agentResult','โหลดข้อมูล Agents เสร็จแล้ว ✅','success');
-    }
-
-    function showStatusSelector(){
-      const el=document.getElementById('statusSelector');
-      el.style.display = el.style.display==='none'?'block':'none';
-    }
-
-    function changeStatus(){
-      const agent=document.getElementById('agentSelect').value;
-      const status=document.getElementById('statusSelect').value;
-      if(!agent){ alert('กรุณาเลือก Agent ก่อน'); return; }
-      displayResult('agentResult',`${agent} เปลี่ยนสถานะเป็น ${status} ✅`,'success');
-    }
-
-    window.addEventListener('DOMContentLoaded',()=>console.log('HTML โหลดเสร็จ'));
-  </script>
-</body>
-</html>
+  // รับ event เมื่อเปลี่ยนสถานะจาก tray
+  window.nativeAPI.onStatusChangedFromTray((data) => {
+    console.log('🔄 [RENDERER] ได้รับ status change จาก tray:', data);
+    
+    showResult('trayResult',
+      `🔄 เปลี่ยนสถานะจาก System Tray!\n\n` +
+      `📊 สถานะใหม่: ${data.newStatus}\n` +
+      `⏰ เวลา: ${new Date(data.timestamp).toLocaleString('th-TH')}\n\n` +
+      `✅ นี่คือ communication จาก Main → Renderer`,
+      'success'
+    );
+  });
+</script>

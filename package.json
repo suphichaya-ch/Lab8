@@ -1,7 +1,7 @@
 {
-  "name": "lab8-2-ipc",
-  "version": "1.0.0",
-  "description": "Learning IPC Communication for Agent Wallboard",
+  "name": "lab8-3-native-apis",
+  "version": "1.0.0", 
+  "description": "Learning Native APIs for Agent Wallboard",
   "main": "main.js",
   "scripts": {
     "start": "electron ."

@@ -1,29 +1,45 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-console.log('🌉 [PRELOAD] กำลังตั้งค่า security bridge...');
+console.log('🌉 [PRELOAD] ตั้งค่า Native APIs...');
 
-// เพิ่มส่วนนี้ใน preload.js
+contextBridge.exposeInMainWorld('nativeAPI', {
+  // 📁 File Operations
+  openFile: () => {
+    console.log('📁 [PRELOAD] เปิดไฟล์...');
+    return ipcRenderer.invoke('open-file');
+  },
+  
+  saveFile: (content, fileName) => {
+    console.log('💾 [PRELOAD] บันทึกไฟล์...');
+    return ipcRenderer.invoke('save-file', { content, fileName });
+  },
 
-contextBridge.exposeInMainWorld('electronAPI', {
-  // ฟังก์ชันเดิม
-  sendMessage: (message) => {
-    console.log('📤 [PRELOAD] ส่งข้อความ:', message);
-    return ipcRenderer.invoke('send-message', message);
+  // 🔔 Notification APIs
+  showNotification: (title, body, urgent = false) => {
+    console.log('🔔 [PRELOAD] แสดง notification:', title);
+    return ipcRenderer.invoke('show-notification', { title, body, urgent });
   },
-  
-  sayHello: (name) => {
-    console.log('👋 [PRELOAD] ส่งคำทักทาย:', name);
-    return ipcRenderer.invoke('say-hello', name);
+
+  notifyAgentEvent: (agentName, eventType, details = {}) => {
+    console.log('📢 [PRELOAD] Agent event:', agentName, eventType);
+    return ipcRenderer.invoke('notify-agent-event', { agentName, eventType, details });
   },
-  
-  // ฟังก์ชันใหม่สำหรับ agent wallboard
-  getAgents: () => {
-    console.log('📊 [PRELOAD] ร้องขอข้อมูล agents');
-    return ipcRenderer.invoke('get-agents');
+
+  // 🖱️ System Tray APIs
+  onStatusChangedFromTray: (callback) => {
+    console.log('🖱️ [PRELOAD] ลงทะเบียน tray status listener');
+    ipcRenderer.on('status-changed-from-tray', (event, data) => callback(data));
   },
-  
-  changeAgentStatus: (agentId, newStatus) => {
-    console.log(`🔄 [PRELOAD] เปลี่ยนสถานะ ${agentId} เป็น ${newStatus}`);
-    return ipcRenderer.invoke('change-agent-status', { agentId, newStatus });
+
+  hideToTray: () => {
+    console.log('🖱️ [PRELOAD] สั่ง hide ไป tray');
+    ipcRenderer.send('hide-to-tray');
+  },
+
+  showApp: () => {
+    console.log('🖱️ [PRELOAD] สั่งแสดง app');
+    ipcRenderer.send('show-app');
   }
 });
+
+console.log('✅ [PRELOAD] Native APIs พร้อมใช้งาน');
